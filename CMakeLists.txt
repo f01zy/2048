@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.5)
+project("2048")
+set(SOURCE ./src/main.c)
+add_executable(main ${SOURCE})
+find_package(Curses REQUIRED)
+include_directories(${CURSES_INCLUDE_DIR})
+target_link_libraries(main ${CURSES_LIBRARY})
