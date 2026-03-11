@@ -17,6 +17,7 @@ void draw();
 _Bool is_lose();
 int random_number(int min, int max);
 void add_number();
+int get_number_color(int num);
 
 // Move functions
 void slide_left(int *row);
@@ -63,6 +64,15 @@ int main() {
   endwin();
 }
 
+int get_number_color(int num) {
+  int temp = 0;
+  while (num >= 2) {
+    num /= 2;
+    temp++;
+  }
+  return temp % 6;
+};
+
 void configure_colors() {
   if (has_colors() == FALSE) {
     endwin();
@@ -70,12 +80,12 @@ void configure_colors() {
     exit(1);
   }
   start_color();
-  init_pair(2, COLOR_RED, COLOR_BLACK);
-  init_pair(4, COLOR_YELLOW, COLOR_BLACK);
-  init_pair(8, COLOR_GREEN, COLOR_BLACK);
-  init_pair(16, COLOR_BLUE, COLOR_BLACK);
-  init_pair(32, COLOR_CYAN, COLOR_BLACK);
-  init_pair(64, COLOR_WHITE, COLOR_BLACK);
+  init_pair(1, COLOR_RED, COLOR_BLACK);
+  init_pair(2, COLOR_YELLOW, COLOR_BLACK);
+  init_pair(3, COLOR_GREEN, COLOR_BLACK);
+  init_pair(4, COLOR_BLUE, COLOR_BLACK);
+  init_pair(5, COLOR_CYAN, COLOR_BLACK);
+  init_pair(6, COLOR_WHITE, COLOR_BLACK);
 }
 
 void draw() {
@@ -87,9 +97,10 @@ void draw() {
       snprintf(buffer, sizeof(buffer), "%d", num);
       int x = PADDING * j;
       int y = PADDING * (i + 1) / 2;
-      attron(COLOR_PAIR(num));
+      int color = get_number_color(num);
+      attron(COLOR_PAIR(color));
       mvprintw(y, x, "%s", buffer);
-      attroff(COLOR_PAIR(num));
+      attroff(COLOR_PAIR(color));
     }
   }
 }
