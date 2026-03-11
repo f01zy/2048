@@ -1,38 +1,43 @@
-#define WIDTH 4
-#define HEIGHT 4
-#define TRUE 1
-#define PADDING 4
-#define MAX_NUMBER_SIZE 12
-
 #include <ncurses.h>
 #include <stdlib.h>
 #include <time.h>
 
+#define WIDTH 4
+#define HEIGHT 4
+#define PADDING 4
+#define MAX_NUMBER_SIZE 12
+#define ESCAPE 27
+
+int score = 0;
+int map[HEIGHT][WIDTH];
+
+// Utility
+void configure_colors();
+void draw();
 _Bool is_lose();
 int random_number(int min, int max);
 void add_number();
-void draw();
 
+// Move functions
+void slide_left(int *row);
 void reverse_rows();
 void transpose();
+void move_map();
 void move_up();
 void move_down();
-void move_left();
 void move_right();
-
-int map[HEIGHT][WIDTH];
+void move_left();
 
 int main() {
   initscr();
+  configure_colors();
   noecho();
   cbreak();
   keypad(stdscr, TRUE);
   srand(time(NULL));
-
   int ch;
   do {
-    draw();
-    refresh();
+    clear();
     if (ch == KEY_UP) {
       move_up();
     } else if (ch == KEY_DOWN) {
@@ -41,26 +46,50 @@ int main() {
       move_left();
     } else if (ch == KEY_RIGHT) {
       move_right();
+    } else {
+      continue;
     }
-    add_number();
     if (is_lose()) {
       break;
     }
-  } while ((ch = getch()) != KEY_F(1));
-
+    add_number();
+    draw();
+    refresh();
+  } while ((ch = getch()) != ESCAPE);
   clear();
-  printw("You lost.");
+  printw("You lost. Score: %d\n", score);
   refresh();
   getch();
   endwin();
 }
 
+void configure_colors() {
+  if (has_colors() == FALSE) {
+    endwin();
+    printf("Your terminal does not support color\n");
+    exit(1);
+  }
+  start_color();
+  init_pair(2, COLOR_RED, COLOR_BLACK);
+  init_pair(4, COLOR_YELLOW, COLOR_BLACK);
+  init_pair(8, COLOR_GREEN, COLOR_BLACK);
+  init_pair(16, COLOR_BLUE, COLOR_BLACK);
+  init_pair(32, COLOR_CYAN, COLOR_BLACK);
+  init_pair(64, COLOR_WHITE, COLOR_BLACK);
+}
+
 void draw() {
+  printw("Score: %d\n", score);
   for (int i = 0; i < HEIGHT; i++) {
     for (int j = 0; j < WIDTH; j++) {
+      int num = map[i][j];
       char buffer[MAX_NUMBER_SIZE];
-      snprintf(buffer, sizeof(buffer), "%d", map[i][j]);
-      mvprintw(PADDING * i / 2, PADDING * j, "%s", buffer);
+      snprintf(buffer, sizeof(buffer), "%d", num);
+      int x = PADDING * j;
+      int y = PADDING * (i + 1) / 2;
+      attron(COLOR_PAIR(num));
+      mvprintw(y, x, "%s", buffer);
+      attroff(COLOR_PAIR(num));
     }
   }
 }
@@ -85,48 +114,57 @@ void reverse_rows() {
   }
 }
 
+void slide_left(int *row) {
+  int temp[WIDTH] = {0};
+  int j = 0;
+  for (int i = 0; i < WIDTH; i++) {
+    if (row[i]) {
+      temp[j++] = row[i];
+    }
+  }
+  for (int i = 0; i < j - 1; i++) {
+    if (temp[i] == temp[i + 1] && temp[i] != 0) {
+      temp[i] *= 2;
+      temp[i + 1] = 0;
+      score += temp[i];
+      i++;
+    }
+  }
+  int write = 0;
+  for (int i = 0; i < j; i++) {
+    if (temp[i]) {
+      row[write++] = temp[i];
+    }
+  }
+  for (; write < WIDTH; write++) {
+    row[write] = 0;
+  }
+}
+
+void move_left() {
+  for (int i = 0; i < HEIGHT; i++) {
+    slide_left(map[i]);
+  }
+};
+
 void move_up() {
   transpose();
-  reverse_rows();
-  move_right();
-  reverse_rows();
+  move_left();
   transpose();
 };
 
 void move_down() {
   transpose();
-  move_right();
+  reverse_rows();
+  move_left();
+  reverse_rows();
   transpose();
 };
 
-void move_left() {
-  reverse_rows();
-  move_right();
-  reverse_rows();
-};
-
-// TODO: rewrite move function
 void move_right() {
-  for (int i = 0; i < HEIGHT; i++) {
-    for (int j = WIDTH - 2; j >= 0; j--) {
-      for (int k = j; k < WIDTH - 1; k++) {
-        int curr = map[i][k];
-        int next = map[i][k + 1];
-        if (!curr) {
-          continue;
-        }
-        if (!next) {
-          map[i][k + 1] = curr;
-          map[i][k] = 0;
-        } else if (curr == next) {
-          map[i][k + 1] *= 2;
-          map[i][k] = 0;
-        } else {
-          break;
-        }
-      }
-    }
-  }
+  reverse_rows();
+  move_left();
+  reverse_rows();
 };
 
 void add_number() {
@@ -137,15 +175,14 @@ void add_number() {
 }
 
 _Bool is_lose() {
-  _Bool ans = true;
   for (int i = 0; i < HEIGHT; i++) {
     for (int j = 0; j < WIDTH; j++) {
       if (!map[i][j]) {
-        ans = false;
+        return false;
       }
     }
   }
-  return ans;
+  return true;
 }
 
 int random_number(int min, int max) { return rand() % (max - min + 1) + min; }
