@@ -1,4 +1,6 @@
+#include <math.h>
 #include <ncurses.h>
+#include <stdbool.h>
 #include <stdlib.h>
 #include <time.h>
 
@@ -8,13 +10,14 @@
 #define MAX_NUMBER_SIZE 12
 #define ESCAPE 27
 
+int ch;
 int score = 0;
 int map[HEIGHT][WIDTH];
 
 // Utility
 void configure_colors();
 void draw();
-_Bool is_lose();
+bool is_lose();
 int random_number(int min, int max);
 void add_number();
 int get_number_color(int num);
@@ -36,9 +39,11 @@ int main() {
   cbreak();
   keypad(stdscr, TRUE);
   srand(time(NULL));
-  int ch;
-  do {
-    clear();
+
+  draw();
+  refresh();
+
+  while ((ch = getch()) != ESCAPE) {
     if (ch == KEY_UP) {
       move_up();
     } else if (ch == KEY_DOWN) {
@@ -47,8 +52,6 @@ int main() {
       move_left();
     } else if (ch == KEY_RIGHT) {
       move_right();
-    } else {
-      continue;
     }
     if (is_lose()) {
       break;
@@ -56,21 +59,21 @@ int main() {
     add_number();
     draw();
     refresh();
-  } while ((ch = getch()) != ESCAPE);
+  };
+
   clear();
   printw("You lost. Score: %d\n", score);
   refresh();
   getch();
+
   endwin();
 }
 
 int get_number_color(int num) {
-  int temp = 0;
-  while (num >= 2) {
-    num /= 2;
-    temp++;
+  if (num == 0) {
+    return 0;
   }
-  return temp % 6;
+  return (int)log2(num) % 6;
 };
 
 void configure_colors() {
@@ -80,24 +83,25 @@ void configure_colors() {
     exit(1);
   }
   start_color();
-  init_pair(1, COLOR_RED, COLOR_BLACK);
-  init_pair(2, COLOR_YELLOW, COLOR_BLACK);
-  init_pair(3, COLOR_GREEN, COLOR_BLACK);
-  init_pair(4, COLOR_BLUE, COLOR_BLACK);
-  init_pair(5, COLOR_CYAN, COLOR_BLACK);
-  init_pair(6, COLOR_WHITE, COLOR_BLACK);
+  init_pair(0, COLOR_RED, COLOR_BLACK);
+  init_pair(1, COLOR_YELLOW, COLOR_BLACK);
+  init_pair(2, COLOR_GREEN, COLOR_BLACK);
+  init_pair(3, COLOR_BLUE, COLOR_BLACK);
+  init_pair(4, COLOR_CYAN, COLOR_BLACK);
+  init_pair(5, COLOR_WHITE, COLOR_BLACK);
 }
 
 void draw() {
+  clear();
   printw("Score: %d\n", score);
   for (int i = 0; i < HEIGHT; i++) {
     for (int j = 0; j < WIDTH; j++) {
       int num = map[i][j];
-      char buffer[MAX_NUMBER_SIZE];
-      snprintf(buffer, sizeof(buffer), "%d", num);
+      int color = get_number_color(num);
       int x = PADDING * j;
       int y = PADDING * (i + 1) / 2;
-      int color = get_number_color(num);
+      char buffer[MAX_NUMBER_SIZE];
+      snprintf(buffer, sizeof(buffer), "%d", num);
       attron(COLOR_PAIR(color));
       mvprintw(y, x, "%s", buffer);
       attroff(COLOR_PAIR(color));
@@ -185,7 +189,7 @@ void add_number() {
   map[y][x] = 2;
 }
 
-_Bool is_lose() {
+bool is_lose() {
   for (int i = 0; i < HEIGHT; i++) {
     for (int j = 0; j < WIDTH; j++) {
       if (!map[i][j]) {
